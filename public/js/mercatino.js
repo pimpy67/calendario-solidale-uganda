@@ -306,9 +306,11 @@
         return formatTime(sqlTime.replace(' ', 'T') + 'Z');
     }
 
-    function cell(text, className) {
+    // label: nome della colonna, mostrato davanti al dato quando la tabella diventa schede (tablet)
+    function cell(text, className, label) {
         const td = document.createElement('td');
         if (className) td.className = className;
+        if (label) td.dataset.label = label;
         td.textContent = text;
         return td;
     }
@@ -319,7 +321,7 @@
         tr.appendChild(cell(card.codice || '#' + card.id, 'merc-table-code'));
         tr.appendChild(cell(card.created_at ? formatSentAt(card.created_at) : '', 'merc-table-date'));
 
-        const donor = cell(card.donor_name || '', '');
+        const donor = cell(card.donor_name || '', '', 'Chi regala');
         if (card.donor_email) {
             const mail = document.createElement('small');
             mail.textContent = card.donor_email;
@@ -328,14 +330,15 @@
         }
         tr.appendChild(donor);
 
-        tr.appendChild(cell(card.recipient_name || '', 'merc-table-strong'));
-        tr.appendChild(cell(`+${card.recipient_phone}`, ''));
-        tr.appendChild(cell(designLabel(card.card_design), ''));
+        tr.appendChild(cell(card.recipient_name || '', 'merc-table-strong', 'Chi riceve'));
+        tr.appendChild(cell(`+${card.recipient_phone}`, 'merc-table-phone', 'Cellulare'));
+        tr.appendChild(cell(designLabel(card.card_design), '', 'Finestra'));
         const pagamento = METODI[card.metodo] || card.metodo;
-        tr.appendChild(cell(`${pagamento} · ${euro(card.amount)}`, ''));
+        tr.appendChild(cell(`${pagamento} · ${euro(card.amount)}`, '', 'Pagamento'));
 
         const actions = document.createElement('td');
         actions.className = 'merc-table-actions';
+        actions.dataset.label = 'Invio';
 
         const open = document.createElement('a');
         open.className = 'merc-btn merc-btn-small';
