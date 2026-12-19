@@ -123,8 +123,12 @@ function startAvventoEmail() {
         console.log('[Avvento email] Spenta (AVVENTO_EMAIL_ATTIVA non è true)');
         return;
     }
-    cron.schedule(`0 ${ORA_INVIO} 1-25 12 *`, () => giroDelMattino('ore 7'), { timezone: 'Europe/Rome' });
-    console.log('[Avvento email] Invio alle 07:00 (Europe/Rome), dal 1° al 25 dicembre');
+    cron.schedule(`0 ${ORA_INVIO} 1-25 12 *`, () => {
+        // Riga anche se poi non succede nient'altro: distingue «il cron non è scattato» da «è scattato e ha fallito»
+        console.log(`[Avvento email] scatto delle ${ORA_INVIO}:00 (${adessoRoma().data})`);
+        giroDelMattino('ore 7');
+    }, { timezone: 'Europe/Rome' });
+    console.log(`[Avvento email] Invio alle 07:00 (Europe/Rome), dal 1° al 25 dicembre. Registrato alle ${new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome' })}`);
     // Il server è ripartito dopo le 7 di un giorno dell'Avvento: recupera l'invio (mai doppio, vedi sopra)
     const { data, ora } = adessoRoma();
     if (emailDelGiorno(data) && ora >= ORA_INVIO && ora < ORA_LIMITE_RECUPERO) giroDelMattino('recupero dopo il riavvio');
