@@ -447,6 +447,35 @@ function getRetryableFailures(tipi, sinceDays = 3) {
 }
 
 /**
+ * Data del calendario (Europe/Rome) in cui è stato registrato il pagamento di una donazione.
+ * created_at è in UTC (CURRENT_TIMESTAMP di SQLite).
+ */
+function romeDayOfTimestamp(utcTimestamp) {
+    if (!utcTimestamp) return null;
+    const date = new Date(utcTimestamp.replace(' ', 'T') + 'Z');
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Rome',
+        year: 'numeric',
+        day: 'numeric',
+        month: 'numeric'
+    }).formatToParts(date);
+    const get = type => Number(parts.find(p => p.type === type).value);
+    return { year: get('year'), month: get('month'), day: get('day') };
+}
+
+/**
+ * Donazione personale pagata lo stesso giorno dell'adozione, dopo l'invio delle 08:00:
+ * la conferma con la gift card è già partita al pagamento, quindi il promemoria
+ * di quel giorno non può più essere «mancato».
+ */
+function isPersonalPaidOnAdoptionDay(donation, adoptedDay) {
+    if (donation.is_gift) return false;
+    const paid = romeDayOfTimestamp(donation.created_at);
+    return !!paid && paid.year === adoptedDay.year && paid.month === adoptedDay.month && paid.day === adoptedDay.day;
+}
+
+/**
  * Donazioni con data adottata negli ultimi N giorni per cui il promemoria non risulta inviato
  */
 function getMissedReminders(sinceDays = 3) {
@@ -455,14 +484,15 @@ function getMissedReminders(sinceDays = 3) {
     const missed = [];
     for (let i = 1; i <= sinceDays; i++) {
         const d = new Date(base - i * 86400000);
+        const adoptedDay = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
         const rows = db.prepare(`
             SELECT * FROM donations
             WHERE payment_status = 'completed'
             AND year = ? AND month = ? AND day = ?
             AND gift_card_scheduled_sent_at IS NULL
             AND (is_gift = 1 OR (is_anonymous = 0 AND donor_email IS NOT NULL AND donor_email <> ''))
-        `).all(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
-        missed.push(...rows);
+        `).all(adoptedDay.year, adoptedDay.month, adoptedDay.day);
+        missed.push(...rows.filter(row => !isPersonalPaidOnAdoptionDay(row, adoptedDay)));
     }
     return missed;
 }
